@@ -18,7 +18,7 @@ class TagViewSet(viewsets.ModelViewSet):
 
 
 class PostViewSet(viewsets.ModelViewSet):
-    queryset = Post.objects.select_related('category','author').prefetch_related('tag').all()
+    queryset = Post.objects.select_related('category','author').prefetch_related('tags').all()
     serializer_class = PostSerializer
     permission_classes = [IsAuthorOrReadOnly]
 
