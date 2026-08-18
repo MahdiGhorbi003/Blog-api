@@ -1,4 +1,4 @@
-from rest_framework import permissions, viewsets
+from rest_framework import  viewsets
 
 from .models import Category, Tag, Post
 from .permissions import IsAdminOrReadOnly, IsAuthorOrReadOnly
