@@ -34,6 +34,6 @@ class Comment(models.Model):
         verbose_name_plural = 'Comments'
 
     def __str__(self):
-        author_username = self.author.email if self.author else "Deleted User"
-        truncated_body = self.body[:15] + "..." if len(self.body) > 15 else self.body
+        author_username = self.author.email if self.author else 'Deleted User'
+        truncated_body = self.body[:15] + '...' if len(self.body) > 15 else self.body
         return f"Comment by {author_username} on '{self.post.title[:20]}...': {truncated_body}"
