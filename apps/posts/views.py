@@ -1,5 +1,4 @@
 from rest_framework import  viewsets
-from rest_framework.filters import SearchFilter
 
 from .models import Category, Tag, Post
 from .permissions import IsAdminOrReadOnly, IsAuthorOrReadOnly
@@ -32,6 +31,11 @@ class PostViewSet(viewsets.ModelViewSet):
         'title',
         'slug',
         'content',
+    ]
+    filterset_fields =[
+        'status',
+        'author',
+        'category',
     ]
 
 

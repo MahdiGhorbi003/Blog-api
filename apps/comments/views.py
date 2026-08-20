@@ -11,6 +11,10 @@ class CommentViewSet(viewsets.ModelViewSet):
     search_fields = [
         'body',
     ]
+    filterset_fields = [
+        'author',
+        'post',
+    ]
 
     def perform_create(self, serializer):
         serializer.save(author=self.request.user)
