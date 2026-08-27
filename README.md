@@ -2,7 +2,7 @@
 
 A RESTful Blog API built with **Django** and **Django REST Framework**.
 
-This project is a backend portfolio project focused on building a clean and scalable REST API with custom authentication, JWT security, CRUD operations, and permission-based access control.
+This project is a backend portfolio project focused on building a clean and maintainable REST API with custom authentication, JWT security, CRUD operations, comments, pagination, search, filtering, and object-level permissions.
 
 ---
 
@@ -10,8 +10,9 @@ This project is a backend portfolio project focused on building a clean and scal
 
 * Custom user model with email-based authentication
 * JWT authentication with access and refresh tokens
+* PostgreSQL database integration
 * RESTful API architecture using Django REST Framework
-* Post, Category, and Tag management
+* Post, Category, Tag, and Comment management
 * Full CRUD operations
 * Automatic slug generation with collision handling
 * Post status management:
@@ -20,10 +21,13 @@ This project is a backend portfolio project focused on building a clean and scal
   * Published
   * Archived
 * Automatic publication timestamp handling
-* Role-based permission system
+* Global API pagination
+* Search support
+* API filtering
+* Object-level permissions
+* Admin override permissions
 * Django Admin configuration
 * API versioning using `/api/v1/`
-* PostgreSQL database integration
 
 ---
 
@@ -33,6 +37,7 @@ This project is a backend portfolio project focused on building a clean and scal
 * **Framework:** Django
 * **API Framework:** Django REST Framework
 * **Authentication:** djangorestframework-simplejwt
+* **Filtering:** django-filter
 * **Database:** PostgreSQL
 * **Environment Management:** python-dotenv
 * **Image Processing:** Pillow
@@ -49,18 +54,29 @@ blog_API/
 │   ├── accounts/
 │   │   ├── models.py
 │   │   ├── managers.py
+│   │   ├── admin.py
 │   │   └── urls.py
 │   │
-│   └── posts/
+│   ├── posts/
+│   │   ├── models.py
+│   │   ├── serializers.py
+│   │   ├── permissions.py
+│   │   ├── views.py
+│   │   ├── admin.py
+│   │   └── urls.py
+│   │
+│   └── comments/
 │       ├── models.py
 │       ├── serializers.py
 │       ├── permissions.py
 │       ├── views.py
+│       ├── admin.py
 │       └── urls.py
 │
 ├── config/
 │   ├── settings.py
 │   ├── urls.py
+│   ├── paginations.py
 │   └── wsgi.py
 │
 ├── manage.py
@@ -73,13 +89,13 @@ blog_API/
 
 ## CustomUser
 
-A custom authentication user model based on email instead of username.
+A custom user model that uses email instead of username for authentication.
 
 Features:
 
 * Email-based login
-* Extensible user model
 * Custom user manager
+* Extensible Django user model
 
 Authentication field:
 
@@ -102,7 +118,7 @@ Fields:
 Features:
 
 * Unique slug generation
-* Automatic collision handling
+* Automatic slug collision handling
 
 ---
 
@@ -119,13 +135,13 @@ Fields:
 Features:
 
 * Unique slug generation
-* Automatic collision handling
+* Automatic slug collision handling
 
 ---
 
 ## Post
 
-Main blog content model.
+Represents the main blog content.
 
 Fields:
 
@@ -149,31 +165,66 @@ published
 archived
 ```
 
-When a post status changes to published, the publication time is automatically stored.
+When a post is published for the first time, the publication timestamp is automatically stored.
+
+Relationships:
+
+```text
+CustomUser 1 ---- * Post
+Category   1 ---- * Post
+Tag        * ---- * Post
+```
+
+---
+
+## Comment
+
+Represents user comments on blog posts.
+
+Fields:
+
+* Post
+* Author
+* Body
+* Created timestamp
+* Updated timestamp
+
+Relationships:
+
+```text
+Post       1 ---- * Comment
+CustomUser 1 ---- * Comment
+```
+
+Behavior:
+
+* Deleting a post also deletes its related comments.
+* Deleting a user keeps the comment and sets its author to null.
+* Comments are ordered by newest first.
 
 ---
 
 # Authentication
 
-This API uses JWT authentication with access and refresh tokens.
+The API uses JWT authentication with access and refresh tokens.
 
 Authentication endpoints:
 
-```text
+```http
 POST /api/v1/auth/login/
 POST /api/v1/auth/refresh/
 ```
 
-Example authentication response:
+Example login response:
 
 ```json
 {
-    "access": "access_token",
-    "refresh": "refresh_token"
+  "access": "access_token",
+  "refresh": "refresh_token"
 }
 ```
 
-For authenticated requests:
+Authenticated requests use the following header:
 
 ```text
 Authorization: Bearer <access_token>
@@ -187,13 +238,13 @@ The API uses custom permission classes for access control.
 
 ## Category & Tag
 
-Public users:
+Public users can read categories and tags:
 
 ```text
 GET
 ```
 
-Admin users:
+Only staff users can modify them:
 
 ```text
 POST
@@ -201,26 +252,24 @@ PUT
 PATCH
 DELETE
 ```
-
-Only staff users can modify categories and tags.
 
 ---
 
 ## Post
 
-Public users:
+Public users can read posts:
 
 ```text
 GET
 ```
 
-Authenticated users:
+Authenticated users can create posts:
 
 ```text
 POST
 ```
 
-Authors:
+Post authors can modify their own posts:
 
 ```text
 PUT
@@ -228,7 +277,33 @@ PATCH
 DELETE
 ```
 
-Only the owner of a post can update or delete it.
+Staff users can manage all posts regardless of ownership.
+
+---
+
+## Comment
+
+Public users can read comments:
+
+```text
+GET
+```
+
+Authenticated users can create comments:
+
+```text
+POST
+```
+
+Comment owners can modify their own comments:
+
+```text
+PUT
+PATCH
+DELETE
+```
+
+Staff users can manage all comments regardless of ownership.
 
 ---
 
@@ -236,21 +311,14 @@ Only the owner of a post can update or delete it.
 
 ## Authentication
 
-### Login
-
 ```http
 POST /api/v1/auth/login/
-```
-
-### Refresh Token
-
-```http
 POST /api/v1/auth/refresh/
 ```
 
 ---
 
-# Posts API
+## Posts
 
 ```http
 GET     /api/v1/posts/
@@ -264,7 +332,7 @@ DELETE  /api/v1/posts/{id}/
 
 ---
 
-# Categories API
+## Categories
 
 ```http
 GET     /api/v1/categories/
@@ -278,7 +346,7 @@ DELETE  /api/v1/categories/{id}/
 
 ---
 
-# Tags API
+## Tags
 
 ```http
 GET     /api/v1/tags/
@@ -292,25 +360,153 @@ DELETE  /api/v1/tags/{id}/
 
 ---
 
+## Comments
+
+```http
+GET     /api/v1/comments/
+POST    /api/v1/comments/
+
+GET     /api/v1/comments/{id}/
+PUT     /api/v1/comments/{id}/
+PATCH   /api/v1/comments/{id}/
+DELETE  /api/v1/comments/{id}/
+```
+
+---
+
+# Pagination
+
+All list endpoints use global page-number pagination.
+
+The default page size is:
+
+```text
+10 items
+```
+
+Example:
+
+```http
+GET /api/v1/posts/?page=2
+```
+
+Paginated responses follow this structure:
+
+```json
+{
+  "count": 25,
+  "next": "http://127.0.0.1:8000/api/v1/posts/?page=2",
+  "previous": null,
+  "results": []
+}
+```
+
+---
+
+# Search
+
+Search is available through the `search` query parameter.
+
+## Posts
+
+Search fields:
+
+* Title
+* Slug
+* Content
+
+Example:
+
+```http
+GET /api/v1/posts/?search=django
+```
+
+## Categories
+
+Search field:
+
+* Name
+
+```http
+GET /api/v1/categories/?search=backend
+```
+
+## Tags
+
+Search field:
+
+* Name
+
+```http
+GET /api/v1/tags/?search=python
+```
+
+## Comments
+
+Search field:
+
+* Body
+
+```http
+GET /api/v1/comments/?search=great
+```
+
+---
+
+# Filtering
+
+Filtering is implemented using `django-filter`.
+
+## Posts
+
+Available filters:
+
+* Status
+* Author
+* Category
+
+Examples:
+
+```http
+GET /api/v1/posts/?status=draft
+GET /api/v1/posts/?author=1
+GET /api/v1/posts/?category=2
+```
+
+---
+
+## Comments
+
+Available filters:
+
+* Post
+* Author
+
+Examples:
+
+```http
+GET /api/v1/comments/?post=1
+GET /api/v1/comments/?author=1
+```
+
+---
+
 # Installation
 
 Clone the repository:
 
 ```bash
 git clone <repository-url>
-
 cd blog_API
 ```
 
-Create virtual environment:
+Create a virtual environment:
 
 ```bash
 python -m venv .venv
 ```
 
-Activate virtual environment:
-
-Linux:
+Activate it on Linux:
 
 ```bash
 source .venv/bin/activate
@@ -356,13 +552,13 @@ python manage.py createsuperuser
 
 # Run Project
 
-Start development server:
+Start the development server:
 
 ```bash
 python manage.py runserver
 ```
 
-API will be available at:
+The API will be available at:
 
 ```text
 http://127.0.0.1:8000/api/v1/
@@ -372,19 +568,37 @@ http://127.0.0.1:8000/api/v1/
 
 # Current Version
 
-This project currently focuses on building a clean and scalable REST API using Django REST Framework, including authentication, CRUD operations, and permission-based access control.
+```text
+v2.0.0
+```
+
+Version 2 includes:
+
+* Custom user authentication
+* JWT authentication
+* PostgreSQL integration
+* Post CRUD
+* Category CRUD
+* Tag CRUD
+* Comment CRUD
+* Automatic slug handling
+* Post publication status management
+* Pagination
+* Search
+* Filtering
+* Object-level permissions
+* Staff/admin override permissions
+* Django Admin integration
 
 ---
 
-# Requirements
-
-Main dependencies:
+# Main Dependencies
 
 ```text
 Django
-Django REST Framework
+djangorestframework
 djangorestframework-simplejwt
-PostgreSQL
+django-filter
 psycopg2-binary
 python-dotenv
 Pillow
